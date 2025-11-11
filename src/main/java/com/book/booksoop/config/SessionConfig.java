@@ -36,7 +36,7 @@ public class SessionConfig {
     public CookieSerializer cookieSerializer() {
         DefaultCookieSerializer serializer = new DefaultCookieSerializer();
         serializer.setCookieMaxAge(60 * 60 * 24 * 30);
-        serializer.setCookieName("user");
+        serializer.setCookieName("bookUser");
         // 设置cookie路径为根路径
         serializer.setCookiePath("/");
         // 设置SameSite属性为Lax

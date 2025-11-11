@@ -2,6 +2,7 @@ package com.book.booksoop.utils;
 
 
 import com.book.booksoop.entity.User;
+import com.book.booksoop.vo.UserVO;
 
 /**
  * 用户上下文工具类
@@ -11,13 +12,13 @@ public class UserContext {
     /**
      * 使用ThreadLocal存储当前线程的用户信息
      */
-    private static final ThreadLocal<User> USER_THREAD_LOCAL = new ThreadLocal<>();
+    private static final ThreadLocal<UserVO> USER_THREAD_LOCAL = new ThreadLocal<>();
 
     /**
      * 设置当前线程的用户信息
      * @param user 用户信息
      */
-    public static void setUser(User user) {
+    public static void setUser(UserVO user) {
         USER_THREAD_LOCAL.set(user);
     }
 
@@ -25,7 +26,7 @@ public class UserContext {
      * 获取当前线程的用户信息
      * @return 用户信息
      */
-    public static User getCurrentUser() {
+    public static UserVO getCurrentUser() {
         return USER_THREAD_LOCAL.get();
     }
 
@@ -34,5 +35,13 @@ public class UserContext {
      */
     public static void removeUser() {
         USER_THREAD_LOCAL.remove();
+    }
+
+    public static void clearCurrentUser() {
+        USER_THREAD_LOCAL.remove();
+    }
+
+    public static void setCurrentUser(UserVO updatedUser) {
+        USER_THREAD_LOCAL.set(updatedUser);
     }
 }
