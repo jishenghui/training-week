@@ -70,16 +70,16 @@ export default {
         
         // 根据后端返回的code判断登录是否成功
         if (response.code === 200 || response.code === 0) {
-          // 登录成功后存储数据
-          if (response.token) {
-            localStorage.setItem('token', response.token);
-          }
+          // 登录成功后存储数据 - 兼容Spring Session，不依赖token
           if (response.data) {
             localStorage.setItem('userInfo', JSON.stringify(response.data));
             localStorage.setItem('username', response.data.username || this.loginForm.username);
           } else {
             localStorage.setItem('username', this.loginForm.username);
           }
+          
+          // 设置登录状态标记（Spring Session会自动设置cookie）
+          localStorage.setItem('isLoggedIn', 'true');
           
           // 如果勾选了记住我，可以存储到 localStorage
           if (this.loginForm.remember) {
@@ -94,6 +94,9 @@ export default {
           // 获取登录前的重定向地址，如果没有则跳转到首页
           const redirect = this.$route.query.redirect || '/';
           this.$router.push(redirect);
+          
+          // 刷新页面以确保所有状态都被正确更新
+          window.location.reload();
         } else {
           // 登录失败，显示错误信息
           console.error('登录失败:', response);
@@ -123,8 +126,9 @@ export default {
     }
   },
   mounted() {
-    // 检查是否已登录，如果已登录则跳转到首页
-    if (localStorage.getItem('token')) {
+    // 检查是否已登录，如果已登录则跳转到首页（兼容原有token逻辑和新的Spring Session）
+    const isLoggedIn = localStorage.getItem('token') || localStorage.getItem('isLoggedIn') === 'true';
+    if (isLoggedIn) {
       this.$router.push('/');
     } else {
       this.checkRememberedUser();

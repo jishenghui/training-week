@@ -38,4 +38,6 @@ public interface IUserService extends IService<User> {
      * 更新用户信息
      */
     boolean updateUserInfo(User user);
+
+    boolean updatePassword(Integer userId, String oldPassword, String newPassword);
 }

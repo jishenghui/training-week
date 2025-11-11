@@ -70,6 +70,8 @@
 </template>
 
 <script>
+import api from '../api/index.js';
+
 export default {
   name: 'Register',
   data() {
@@ -99,17 +101,33 @@ export default {
     }
   },
   methods: {
-    handleRegister() {
-      // 这里将来会调用注册 API
-      console.log('注册信息:', this.registerForm);
-      
-      // 模拟注册成功
-      // 在实际应用中，这里会调用 request.js 中的 post 方法发送注册请求
-      
-      alert('注册成功！请登录');
-      
-      // 注册成功后跳转到登录页
-      this.$router.push('/login');
+    async handleRegister() {
+      try {
+        console.log('注册信息:', this.registerForm);
+        
+        // 准备注册数据，移除确认密码字段
+        const registerData = {
+          username: this.registerForm.username,
+          email: this.registerForm.email,
+          password: this.registerForm.password
+        };
+        
+        // 调用后端注册API
+        const response = await api.user.register(registerData);
+        
+        // 根据后端返回的code判断注册是否成功
+        if (response.code === 200 || response.code === 0) {
+          alert('注册成功！请登录');
+          // 注册成功后跳转到登录页
+          this.$router.push('/login');
+        } else {
+          // 显示后端返回的错误信息
+          alert(response.message || '注册失败，请重试');
+        }
+      } catch (error) {
+        console.error('注册请求失败:', error);
+        alert('网络错误，请稍后重试');
+      }
     }
   },
   mounted() {

@@ -57,14 +57,13 @@ const userAPI = {
     return request.post('/user/login', loginData).then(response => {
       // 根据后端返回的code判断登录是否成功
       if (response.code === 200 || response.code === 0) {
-        // 登录成功，存储用户信息和token
-        if (response.token) {
-          localStorage.setItem('token', response.token);
-        }
+        // 登录成功，存储用户信息（兼容Spring Session，不依赖token）
         if (response.data) {
           localStorage.setItem('userInfo', JSON.stringify(response.data));
           localStorage.setItem('username', response.data.username);
         }
+        // 设置登录状态标记（Spring Session会自动设置cookie）
+        localStorage.setItem('isLoggedIn', 'true');
       }
       return response;
     });
@@ -97,8 +96,39 @@ const userAPI = {
       localStorage.removeItem('token');
       localStorage.removeItem('userInfo');
       localStorage.removeItem('username');
+      localStorage.removeItem('isLoggedIn');
       return response;
     });
+  },
+
+  /**
+   * 获取用户完整信息（包括基本信息、地址列表、订单列表）
+   * @returns {Promise}
+   */
+  getUserFullInfo: () => {
+    return request.get('/user/full-info');
+  },
+
+  /**
+   * 上传用户头像
+   * @param {FormData} formData - 包含头像文件和用户ID的表单数据
+   * @returns {Promise}
+   */
+  uploadAvatar: (formData) => {
+    return request.post('/user/upload/avatar', formData, {
+      headers: {
+        'Content-Type': 'multipart/form-data'
+      }
+    });
+  },
+
+  /**
+   * 更新用户密码
+   * @param {Object} passwordData - 密码数据（包含旧密码和新密码）
+   * @returns {Promise}
+   */
+  updatePassword: (passwordData) => {
+    return request.post('/user/update/password', passwordData);
   }
 };
 

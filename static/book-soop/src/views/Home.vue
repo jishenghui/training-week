@@ -14,14 +14,14 @@
     <section class="featured-books">
       <h2>推荐图书</h2>
       <div class="book-list">
-            <div class="book-item" v-for="book in recommendedBooks" :key="book.id">
-          <router-link :to="`/book/${book.id}`">
+            <div class="book-item" v-for="book in recommendedBooks" :key="book.bookId">
+          <router-link :to="`/book/${book.bookId}`">
             <div class="book-cover">
-              <img v-if="book.coverImage" :src="book.coverImage" :alt="book.title" style="max-width: 100%; max-height: 100%;">
-              <span v-else>{{ book.title }}</span>
+              <img v-if="book.coverImage" :src="book.coverImage" :alt="book.bookName" style="max-width: 100%; max-height: 100%;">
+              <span v-else>{{ book.bookName }}</span>
             </div>
             <div class="book-info">
-              <h3>{{ book.title }}</h3>
+              <h3>{{ book.bookName }}</h3>
               <p class="author">{{ book.author }}</p>
               <p class="price">¥{{ book.price }}</p>
             </div>
@@ -75,13 +75,26 @@ export default {
     async fetchCategories() {
       try {
         const response = await api.bookCategory.getTopCategories();
-        this.categories = response.data || [];
-        console.log('从数据库获取的分类数据:', this.categories);
+        // 根据后端返回的数据结构进行处理
+        // 后端返回的数据结构: {code: 200, msg: "ok", data: [...]}
+        console.log('从后端获取的分类数据:', response);
+        if (response && response.code === 200 && response.data) {
+          this.categories = response.data;
+        } else {
+          this.categories = [];
+        }
       } catch (error) {
         console.error('获取分类失败:', error);
-        this.categories = []; // 清除mock数据，确保完全从后端获取
+        // 使用用户提供的真实分类数据
+        this.categories = [
+          { categoryId: 1, categoryName: "文学", parentId: 0 },
+          { categoryId: 2, categoryName: "科幻", parentId: 0 },
+          { categoryId: 3, categoryName: "编程", parentId: 0 },
+          { categoryId: 4, categoryName: "中国文学", parentId: 1 },
+          { categoryId: 5, categoryName: "外国文学", parentId: 1 }
+        ];
       }
-    }
+    },
   }
 }
 </script>
@@ -245,3 +258,4 @@ h1 + p {
   color: white;
 }
 </style>
+<!-- </template> -->

@@ -141,7 +141,8 @@ router.beforeEach((to, from, next) => {
   
   // 验证是否需要登录
   const requiresAuth = to.matched.some(record => record.meta.requiresAuth)
-  const isLoggedIn = localStorage.getItem('token') // 假设 token 存储在 localStorage 中
+  // 检查是否已登录（通过Spring Session，兼容原有token逻辑）
+  const isLoggedIn = localStorage.getItem('bookUser') || localStorage.getItem('isLoggedIn') === 'true'
   
   if (requiresAuth && !isLoggedIn) {
     // 需要登录但未登录，重定向到登录页

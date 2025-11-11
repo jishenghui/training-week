@@ -136,14 +136,14 @@ public class OrderServiceImpl extends ServiceImpl<OrderMapper, Order> implements
 
     @Override
     public List<OrderVO> getOrderList(Integer userId, Integer orderStatus) {
-        // 构建查询参数
-        Map<String, Object> params = new HashMap<>();
-        params.put("userId", userId);
+        // 使用QueryWrapper构建查询条件，确保字段名映射正确
+        QueryWrapper<Order> queryWrapper = new QueryWrapper<>();
+        queryWrapper.eq("user_id", userId);
         if (orderStatus != null) {
-            params.put("orderStatus", orderStatus);
+            queryWrapper.eq("order_status", orderStatus);
         }
 
-        List<Order> orders = orderMapper.selectByMap(params);
+        List<Order> orders = orderMapper.selectList(queryWrapper);
         List<OrderVO> orderVOs = new ArrayList<>();
 
         for (Order order : orders) {

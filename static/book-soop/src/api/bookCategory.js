@@ -9,7 +9,7 @@ const bookCategoryAPI = {
    * @returns {Promise}
    */
   getCategoryList: () => {
-    return request.get('/category/list');
+    return request.get('/bookCategory/list');
   },
 
   /**
@@ -18,7 +18,7 @@ const bookCategoryAPI = {
    * @returns {Promise}
    */
   getCategoryDetail: (categoryId) => {
-    return request.get(`/category/${categoryId}`);
+    return request.get(`/bookCategory/get/${categoryId}`);
   },
 
   /**
@@ -26,7 +26,7 @@ const bookCategoryAPI = {
    * @returns {Promise}
    */
   getTopCategories: () => {
-    return request.get('/category/top');
+    return request.get('/bookCategory/top');
   },
 
   /**
@@ -35,7 +35,7 @@ const bookCategoryAPI = {
    * @returns {Promise}
    */
   getChildCategories: (parentId) => {
-    return request.get('/category/child', { parentId });
+    return request.get(`/bookCategory/child/${parentId}`);
   },
 
   /**
@@ -46,7 +46,7 @@ const bookCategoryAPI = {
    * @returns {Promise}
    */
   addCategory: (categoryData) => {
-    return request.post('/category', categoryData);
+    return request.post('/bookCategory/add', categoryData);
   },
 
   /**
@@ -58,7 +58,7 @@ const bookCategoryAPI = {
    * @returns {Promise}
    */
   updateCategory: (categoryId, categoryData) => {
-    return request.put(`/category/${categoryId}`, categoryData);
+    return request.put(`/bookCategory/update`, categoryData);
   },
 
   /**
@@ -67,7 +67,7 @@ const bookCategoryAPI = {
    * @returns {Promise}
    */
   deleteCategory: (categoryId) => {
-    return request.delete(`/category/${categoryId}`);
+    return request.delete(`/bookCategory/delete/${categoryId}`);
   }
 };
 

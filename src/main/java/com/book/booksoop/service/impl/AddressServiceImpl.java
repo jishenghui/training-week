@@ -32,7 +32,7 @@ public class AddressServiceImpl extends ServiceImpl<AddressMapper, Address> impl
     @Override
     public List<AddressVO> getUserAddressList(Integer userId) {
         QueryWrapper<Address> queryWrapper = new QueryWrapper<>();
-        queryWrapper.eq("user_id", userId).orderByDesc("is_default").orderByDesc("update_time");
+        queryWrapper.eq("user_id", userId).orderByDesc("is_default").orderByDesc("address_id");
         
         List<Address> addresses = addressMapper.selectList(queryWrapper);
         List<AddressVO> addressVOs = new ArrayList<>();

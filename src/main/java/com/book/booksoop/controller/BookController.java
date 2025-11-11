@@ -74,5 +74,15 @@ public class BookController {
         // 实际项目中可以根据销量、浏览量等指标来确定热门图书
         return AjaxJson.getSuccessData(bookService.list().stream().limit(limit).toList());
     }
+    
+    /**
+     * 获取推荐图书
+     */
+    @GetMapping("/recommended")
+    public AjaxJson getRecommendedBooks(@RequestParam(defaultValue = "6") Integer limit) {
+        // 这里简单返回前limit本图书作为推荐图书
+        // 实际项目中可以根据用户偏好、浏览历史等指标来确定推荐图书
+        return AjaxJson.getSuccessData(bookService.list().stream().limit(limit).toList());
+    }
 
 }

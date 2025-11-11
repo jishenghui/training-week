@@ -34,11 +34,11 @@
     </div>
     
     <div class="books-container">
-      <div class="book-item" v-for="book in filteredBooks" :key="book.id">
-        <router-link :to="`/book/${book.id}`">
-          <div class="book-cover">{{ book.title }}</div>
+      <div class="book-item" v-for="book in filteredBooks" :key="book.bookId">
+        <router-link :to="`/book/${book.bookId}`">
+          <div class="book-cover">{{ book.bookName }}</div>
           <div class="book-info">
-            <h3>{{ book.title }}</h3>
+            <h3>{{ book.bookName }}</h3>
             <p class="author">{{ book.author }}</p>
             <p class="category">{{ getCategoryName(book.categoryId) }}</p>
             <p class="price">¥{{ book.price }}</p>
@@ -133,16 +133,23 @@ export default {
     async loadCategories() {
       try {
         const response = await api.bookCategory.getTopCategories();
-        this.categories = response.data || [];
+        // 根据后端返回的数据结构进行处理
+        // 后端返回的数据结构: {code: 200, msg: "ok", data: [...]}
+        // 使用用户提供的真实分类数据结构
+        if (response && response.code === 200 && response.data) {
+          this.categories = response.data;
+        } else {
+          this.categories = [];
+        }
       } catch (error) {
         console.error('获取分类失败:', error);
-        // 提供mock数据作为备用
+        // 使用用户提供的真实分类数据
         this.categories = [
-          { categoryId: 1, categoryName: '计算机科学', parentId: 0 },
-          { categoryId: 2, categoryName: '文学艺术', parentId: 0 },
-          { categoryId: 3, categoryName: '历史地理', parentId: 0 },
-          { categoryId: 4, categoryName: '经济管理', parentId: 0 },
-          { categoryId: 5, categoryName: '哲学心理', parentId: 0 }
+          { categoryId: 1, categoryName: "文学", parentId: 0 },
+          { categoryId: 2, categoryName: "科幻", parentId: 0 },
+          { categoryId: 3, categoryName: "编程", parentId: 0 },
+          { categoryId: 4, categoryName: "中国文学", parentId: 1 },
+          { categoryId: 5, categoryName: "外国文学", parentId: 1 }
         ];
       }
     },

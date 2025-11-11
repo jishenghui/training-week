@@ -16,7 +16,7 @@ import org.springframework.web.bind.annotation.*;
  * @since 2025-11-10
  */
 @RestController
-@RequestMapping("/category")
+@RequestMapping("/bookCategory")
 public class BookCategoryController {
     
     @Autowired
@@ -27,14 +27,14 @@ public class BookCategoryController {
         return AjaxJson.getSuccessData(bookCategoryService.list());
     }
 
-    @PutMapping("/add")
+    @PostMapping("/add")
     public AjaxJson add(@RequestBody BookCategory bookCategory) {
         return AjaxJson.getSuccessData(bookCategoryService.save(bookCategory));
     }
 
-    @DeleteMapping("/delete")
-    public AjaxJson delete(@RequestBody BookCategory bookCategory) {
-        return AjaxJson.getSuccessData(bookCategoryService.removeById(bookCategory));
+    @DeleteMapping("/delete/{id}")
+    public AjaxJson delete(@PathVariable Integer id) {
+        return AjaxJson.getSuccessData(bookCategoryService.removeById(id));
     }
 
     @PutMapping("/update")
@@ -42,8 +42,8 @@ public class BookCategoryController {
         return AjaxJson.getSuccessData(bookCategoryService.updateById(bookCategory));
     }
     
-    @GetMapping("/get")
-    public AjaxJson get(@RequestParam Integer id) {
+    @GetMapping("/get/{id}")
+    public AjaxJson get(@PathVariable Integer id) {
         return AjaxJson.getSuccessData(bookCategoryService.getById(id));
     }
     
@@ -55,6 +55,14 @@ public class BookCategoryController {
         // 简单返回所有分类作为顶级分类
         // 实际项目中可以根据parentId=0或null来筛选顶级分类
         return AjaxJson.getSuccessData(bookCategoryService.list());
+    }
+    
+    /**
+     * 根据父分类ID获取子分类列表
+     */
+    @GetMapping("/child/{parentId}")
+    public AjaxJson getChildCategories(@PathVariable Integer parentId) {
+        return AjaxJson.getSuccessData(bookCategoryService.getChildCategories(parentId));
     }
 
 }

@@ -1,12 +1,11 @@
 package com.book.booksoop.service.impl;
 
+import com.baomidou.mybatisplus.core.conditions.query.QueryWrapper;
+import com.baomidou.mybatisplus.extension.service.impl.ServiceImpl;
 import com.book.booksoop.entity.User;
 import com.book.booksoop.mapper.UserMapper;
 import com.book.booksoop.service.IUserService;
-import com.book.booksoop.utils.BCryptUtil;
 import com.book.booksoop.vo.UserVO;
-import com.baomidou.mybatisplus.core.conditions.query.QueryWrapper;
-import com.baomidou.mybatisplus.extension.service.impl.ServiceImpl;
 import org.springframework.beans.BeanUtils;
 import org.springframework.stereotype.Service;
 
@@ -15,7 +14,7 @@ import org.springframework.stereotype.Service;
  * 用户表 服务实现类
  * </p>
  *
- * @author 
+ * @author
  * @since 2025-11-10
  */
 @Service
@@ -75,11 +74,26 @@ public class UserServiceImpl extends ServiceImpl<UserMapper, User> implements IU
         return false;
     }
 
-    // 辅助方法：将User实体转换为UserVO
-    private UserVO convertToUserVO(User user) {
-        UserVO userVO = new UserVO();
-        BeanUtils.copyProperties(user, userVO);
-        // 转换字段名，数据库中是userId，VO中也是userId，不需要额外转换
-        return userVO;
+    @Override
+    public boolean updatePassword(Integer userId, String oldPassword, String newPassword) {
+        boolean equals = this.getById(userId).getPassword().equals(oldPassword);
+        if (equals) {
+            User user = new User();
+            user.setUserId(userId);
+            user.setPassword(newPassword);
+            return this.updateById(user);
+
+        } else {
+            return false;
+        }
     }
+
+
+// 辅助方法：将User实体转换为UserVO
+private UserVO convertToUserVO(User user) {
+    UserVO userVO = new UserVO();
+    BeanUtils.copyProperties(user, userVO);
+    // 转换字段名，数据库中是userId，VO中也是userId，不需要额外转换
+    return userVO;
+}
 }

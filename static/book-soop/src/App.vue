@@ -76,19 +76,31 @@ export default {
   },
   computed: {
     isLoggedIn() {
-      return !!localStorage.getItem('token');
+      // 兼容原有token逻辑和新的Spring Session登录状态
+      return !!localStorage.getItem('token') || localStorage.getItem('isLoggedIn') === 'true';
     },
     username() {
       return localStorage.getItem('username') || '用户';
     }
   },
   methods: {
-    logout() {
-      // 清除登录状态
-      localStorage.removeItem('token');
-      localStorage.removeItem('username');
-      // 重定向到首页
-      this.$router.push('/');
+    async logout() {
+      try {
+        // 调用后端登出接口
+        await api.user.logout();
+      } catch (error) {
+        console.error('登出请求失败:', error);
+      } finally {
+        // 清除本地登录状态
+        localStorage.removeItem('token');
+        localStorage.removeItem('username');
+        localStorage.removeItem('userInfo');
+        localStorage.removeItem('isLoggedIn');
+        // 重定向到首页并刷新页面
+        this.$router.push('/');
+        // 刷新页面以确保所有状态都被清除
+        window.location.reload();
+      }
     }
   }
 }

@@ -46,11 +46,12 @@ public class ProcessInterceptor implements HandlerInterceptor {
 
         //TODO 这里写死了，但是可以做一个管理员可以操作的角色权限表，来分配每个角色能够访问到什么内容，然后拦截器拦截所有，然后判断路径是否在用户权限内
 
-        UserVO user = (UserVO) httpServletRequest.getSession().getAttribute("user");
+        UserVO user = (UserVO) httpServletRequest.getSession().getAttribute("bookUser");
         // 如果有用户信息，将其存储到线程本地变量中
         if (user != null) {
             UserContext.setUser(user);
         }
+        System.out.println("拦截器打印：user：：：："+user);
 
         return true;
     }

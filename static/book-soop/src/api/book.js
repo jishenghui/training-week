@@ -18,7 +18,7 @@ const bookAPI = {
    * @returns {Promise}
    */
   getBookDetail: (bookId) => {
-    return request.get('/book/get', { id: bookId });
+    return request.get(`/book/get/${bookId}`);
   },
 
   /**
@@ -72,7 +72,7 @@ const bookAPI = {
    * @returns {Promise}
    */
   getRecommendedBooks: (limit = 6) => {
-    return request.get('/book/hot', { limit });
+    return request.get('/book/recommended', { limit });
   },
 
   /**

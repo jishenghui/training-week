@@ -3,11 +3,11 @@
     <div v-if="book">
       <div class="book-content">
           <div class="book-cover-large">
-            <img v-if="book.coverImage" :src="book.coverImage" :alt="book.title" style="max-width: 100%; max-height: 100%;">
-            <span v-else>{{ book.title }}</span>
+            <img v-if="book.coverImage" :src="book.coverImage" :alt="book.bookName" style="max-width: 100%; max-height: 100%;">
+            <span v-else>{{ book.bookName }}</span>
           </div>
           <div class="book-info-detail">
-            <h1>{{ book.title }}</h1>
+            <h1>{{ book.bookName }}</h1>
             <p class="author">作者：{{ book.author }}</p>
             <p class="category">分类：{{ categoryName }}</p>
             <p class="price-large">¥{{ book.price }}</p>
@@ -86,11 +86,11 @@ export default {
     async addToCart() {
       try {
         await api.cart.addToCart({
-          bookId: this.book.id,
+          bookId: this.book.bookId,
           quantity: 1,
           checked: 1
         });
-        alert(`已将《${this.book.title}》加入购物车`);
+        alert(`已将《${this.book.bookName}》加入购物车`);
       } catch (error) {
         console.error('加入购物车失败:', error);
         // 检查是否需要登录
@@ -107,13 +107,13 @@ export default {
       // 立即购买逻辑
       this.$router.push({
         path: '/order/confirm',
-        query: { bookId: this.book.id, quantity: 1 }
+        query: { bookId: this.book.bookId, quantity: 1 }
       });
     },
     
     goToReview() {
       // 跳转到评论页面
-      this.$router.push(`/book/${this.book.id}/review`);
+      this.$router.push(`/book/${this.book.bookId}/review`);
     }
   },
   mounted() {
