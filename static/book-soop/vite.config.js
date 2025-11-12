@@ -32,6 +32,12 @@ export default defineConfig({
             }
           });
         }
+      },
+      // 添加对静态资源的代理
+      '/api/static/images': {
+        target: 'http://127.0.0.1:14400',
+        changeOrigin: true,
+        rewrite: (path) => path.replace(/^\/api/, '')
       }
     },
     // 允许跨域

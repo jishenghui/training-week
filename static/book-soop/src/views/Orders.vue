@@ -245,8 +245,9 @@ export default {
     }
   },
   mounted() {
-    // 检查是否登录
-    if (!localStorage.getItem('token')) {
+    // 检查是否登录（与路由守卫保持一致）
+    const isLoggedIn = localStorage.getItem('bookUser') || localStorage.getItem('isLoggedIn') === 'true';
+    if (!isLoggedIn) {
       this.$router.push('/login');
     }
   },

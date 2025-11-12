@@ -16,8 +16,10 @@
         
         <div class="nav-user">
           <template v-if="isLoggedIn">
-            <div class="user-avatar" title="{{ username }}">
-              {{ username.charAt(0).toUpperCase() }}
+            <div class="user-avatar" :title="username" @click="handleAvatarClick">
+              <!-- 显示用户头像图片，如果没有则显示默认文字 -->
+              <img v-if="userAvatar" :src="userAvatar" :alt="username" class="avatar-img">
+              <span v-else>{{ username.charAt(0).toUpperCase() }}</span>
             </div>
             <button @click="logout" class="btn-logout">退出</button>
           </template>
@@ -67,11 +69,14 @@
 </template>
 
 <script>
+import { getAvatarPath } from './utils/image.js';
+import userAPI from './api/user.js';
+
 export default {
   name: 'App',
   data() {
     return {
-      // 将来可以从状态管理或 localStorage 获取用户信息
+      userInfo: null
     }
   },
   computed: {
@@ -81,13 +86,20 @@ export default {
     },
     username() {
       return localStorage.getItem('username') || '用户';
+    },
+    userAvatar() {
+      // 如果有用户信息且有头像，则返回处理后的头像路径
+      if (this.userInfo && this.userInfo.avatar) {
+        return getAvatarPath(this.userInfo.avatar);
+      }
+      return null;
     }
   },
   methods: {
     async logout() {
       try {
         // 调用后端登出接口
-        await api.user.logout();
+        await userAPI.logout();
       } catch (error) {
         console.error('登出请求失败:', error);
       } finally {
@@ -101,6 +113,65 @@ export default {
         // 刷新页面以确保所有状态都被清除
         window.location.reload();
       }
+    },
+
+    // 修改密码后退出登录
+    async logoutAfterPasswordChange() {
+      console.log('密码修改成功，正在退出登录...');
+      await this.logout();
+    },
+    
+    // 获取用户信息
+    loadUserInfo() {
+      try {
+        const userInfoStr = localStorage.getItem('userInfo');
+        if (userInfoStr) {
+          this.userInfo = JSON.parse(userInfoStr);
+        }
+      } catch (error) {
+        console.error('解析用户信息失败:', error);
+      }
+    },
+    
+    // 处理用户头像点击事件
+    handleAvatarClick() {
+      // 获取用户信息
+      let userInfo = null;
+      try {
+        const userInfoStr = localStorage.getItem('userInfo');
+        if (userInfoStr) {
+          userInfo = JSON.parse(userInfoStr);
+        }
+      } catch (error) {
+        console.error('解析用户信息失败:', error);
+      }
+      
+      // 如果用户是管理员(role=1)，则跳转到管理后台
+      if (userInfo && userInfo.role === 1) {
+        this.$router.push('/admin');
+      } else {
+        // 普通用户跳转到用户中心
+        this.$router.push('/user');
+      }
+    }
+  },
+  
+  mounted() {
+    // 页面加载时获取用户信息
+    this.loadUserInfo();
+    
+    // 监听storage事件，当其他标签页更新localStorage时同步用户信息
+    window.addEventListener('storage', (event) => {
+      if (event.key === 'userInfo') {
+        this.loadUserInfo();
+      }
+    });
+  },
+  
+  // 监听路由变化，重新加载用户信息
+  watch: {
+    $route() {
+      this.loadUserInfo();
     }
   }
 }
@@ -119,6 +190,7 @@ body {
   color: #333;
   line-height: 1.6;
   background-color: #f5f5f5;
+  overflow-y: auto;
 }
 
 /* 应用容器 */
@@ -127,6 +199,9 @@ body {
   display: flex;
   flex-direction: column;
   width: 100%;
+  margin: 0;
+  box-shadow: 0 0 20px rgba(0, 0, 0, 0.1);
+  border-radius: 8px;
 }
 
 /* 导航栏样式 */
@@ -204,11 +279,18 @@ body {
   justify-content: center;
   cursor: pointer;
   transition: all 0.3s ease;
+  overflow: hidden;
 }
 
 .user-avatar:hover {
   background-color: #5a67d8;
   transform: scale(1.1);
+}
+
+.avatar-img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
 }
 
 .btn-login,
@@ -248,9 +330,7 @@ body {
 /* 主内容区样式 */
 .main-content {
   flex: 1;
-  max-width: 1200px;
   width: 100%;
-  margin: 0 auto;
   padding: 20px;
 }
 

@@ -36,7 +36,10 @@
     <div class="books-container">
       <div class="book-item" v-for="book in filteredBooks" :key="book.bookId">
         <router-link :to="`/book/${book.bookId}`">
-          <div class="book-cover">{{ book.bookName }}</div>
+          <div class="book-cover">
+            <img v-if="book.coverImage" :src="getBookCoverPath(book.coverImage)" :alt="book.bookName" style="max-width: 100%; max-height: 100%;">
+            <span v-else>{{ book.bookName }}</span>
+          </div>
           <div class="book-info">
             <h3>{{ book.bookName }}</h3>
             <p class="author">{{ book.author }}</p>
@@ -61,6 +64,7 @@
 
 <script>
 import api from '../api/index.js';
+import { getBookCoverPath } from '../utils/image.js';
 
 export default {
   name: 'BookList',
@@ -119,6 +123,11 @@ export default {
     async filterBooks() {
       this.currentPage = 1; // 重置为第一页
       await this.loadBooks(); // 重新从API获取图书数据
+    },
+
+    // 处理图书封面路径
+    getBookCoverPath(coverPath) {
+      return getBookCoverPath(coverPath);
     },
     sortBooks() {
       // 排序会在 computed 属性中自动处理

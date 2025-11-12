@@ -18,7 +18,7 @@ import java.util.Map;
 public interface IOrderService extends IService<Order> {
 
     /**
-     * 创建订单
+     * 创建订单（从购物车）
      * @param userId 用户ID
      * @param addressId 地址ID
      * @param cartIds 购物车商品ID列表
@@ -26,6 +26,17 @@ public interface IOrderService extends IService<Order> {
      * @return 订单ID
      */
     Integer createOrder(Integer userId, Integer addressId, List<Integer> cartIds, Integer payType);
+
+    /**
+     * 创建订单（直接购买）
+     * @param userId 用户ID
+     * @param addressId 地址ID
+     * @param bookIds 图书ID列表
+     * @param quantities 对应数量列表
+     * @param payType 支付方式
+     * @return 订单ID
+     */
+    Integer createOrder(Integer userId, Integer addressId, List<Integer> bookIds, List<Integer> quantities, Integer payType);
 
     /**
      * 获取用户订单列表

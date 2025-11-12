@@ -120,15 +120,27 @@ class Request {
     const processedConfig = this.requestInterceptors(finalConfig);
 
     try {
+      // 准备请求体
+      let body;
+      if (processedConfig.method !== 'GET' && processedConfig.method !== 'HEAD' && processedConfig.data) {
+        // 如果是FormData类型，直接使用，不设置Content-Type，让浏览器自动设置
+        if (processedConfig.data instanceof FormData) {
+          body = processedConfig.data;
+          // 删除Content-Type头，让浏览器自动设置正确的boundary
+          delete processedConfig.headers['Content-Type'];
+        } else if (processedConfig.contentType === 'application/x-www-form-urlencoded') {
+          body = new URLSearchParams(processedConfig.data);
+        } else {
+          // 默认JSON格式
+          body = JSON.stringify(processedConfig.data);
+        }
+      }
+
       // 发送请求
       const response = await fetch(processedConfig.url, {
         method: processedConfig.method || 'GET',
         headers: processedConfig.headers,
-        body: processedConfig.method !== 'GET' && processedConfig.method !== 'HEAD' && processedConfig.data 
-          ? (processedConfig.contentType === 'application/x-www-form-urlencoded' 
-              ? new URLSearchParams(processedConfig.data) 
-              : JSON.stringify(processedConfig.data))
-          : undefined,
+        body: body,
         credentials: 'include', // 允许跨域携带 cookie
       });
 

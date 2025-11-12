@@ -1,10 +1,14 @@
 <template>
   <div class="shopping-cart">
-    <h1>购物车</h1>
+    <div class="cart-header">
+  <h1>购物车</h1>
+  <button class="btn-batch-delete" @click="batchDelete" :disabled="selectedCount === 0">批量删除</button>
+</div>
     <div v-if="cartItems.length > 0">
       <table class="cart-table">
         <thead>
           <tr>
+            <th><input type="checkbox" @change="toggleAllChecked" v-model="allChecked"> 全选</th>
             <th>商品信息</th>
             <th>单价</th>
             <th>数量</th>
@@ -13,32 +17,33 @@
           </tr>
         </thead>
         <tbody>
-          <tr v-for="item in cartItems" :key="item.id">
+          <tr v-for="item in cartItems" :key="item.cartId">
+            <td>
+              <input type="checkbox" :checked="item.checked === 1" @change="updateChecked(item.cartId, $event.target.checked)">
+            </td>
             <td>
               <div class="cart-item-info">
-                <div class="item-cover">{{ item.title }}</div>
+                <div class="item-cover">
+                  <img v-if="item.coverImage" :src="getBookCoverPath(item.coverImage)" :alt="item.bookName" style="max-width: 100%; max-height: 100%;">
+                  <span v-else>{{ item.bookName }}</span>
+                </div>
                 <div class="item-details">
-                  <h3>{{ item.title }}</h3>
-                  <p class="author">{{ item.author }}</p>
+                  <h3>{{ item.bookName }}</h3>
+                  <p class="price">¥{{ item.price }}</p>
                 </div>
               </div>
             </td>
-            <td>
-              <span class="price">¥{{ item.price }}</span>
-            </td>
+            <td>¥{{ item.price }}</td>
             <td>
               <div class="quantity-control">
-                <button @click="decreaseQuantity(item.id)" :disabled="item.quantity <= 1">-</button>
-                <input type="number" v-model.number="item.quantity" min="1"
-                  @change="updateQuantity(item.id, item.quantity)">
-                <button @click="increaseQuantity(item.id)" :disabled="item.quantity >= item.stock">+</button>
+                <button @click="decreaseQuantity(item.cartId)" :disabled="item.quantity <= 1">-</button>
+                <input type="number" v-model.number="item.quantity" @change="updateQuantity(item.cartId, item.quantity)" min="1">
+                <button @click="increaseQuantity(item.cartId)">+</button>
               </div>
             </td>
+            <td class="subtotal">¥{{ (item.price * item.quantity).toFixed(2) }}</td>
             <td>
-              <span class="subtotal">¥{{ (item.price * item.quantity).toFixed(2) }}</span>
-            </td>
-            <td>
-              <button @click="removeItem(item.id)" class="btn-remove">删除</button>
+              <button @click="removeItem(item.cartId)" class="btn-remove">删除</button>
             </td>
           </tr>
         </tbody>
@@ -53,11 +58,15 @@
             <span>运费：</span>
             <span class="shipping-fee">¥{{ shippingFee.toFixed(2) }}</span>
           </div>
-          <div class="summary-total">
-            <span>合计：</span>
+          <div class="summary-grand-total">
+            <span>总计：</span>
             <span class="grand-total">¥{{ grandTotal.toFixed(2) }}</span>
           </div>
-          <button @click="checkout" class="btn-checkout">去结算</button>
+          <div class="summary-selected">
+            <span>已选择 {{ selectedCount }} 件商品</span>
+            <span class="selected-price">¥{{ selectedTotalPrice.toFixed(2) }}</span>
+          </div>
+          <button @click="checkout" class="btn-checkout" :disabled="selectedCount === 0">去结算</button>
         </div>
       </div>
     </div>
@@ -70,59 +79,185 @@
 </template>
 
 <script>
+import { getBookCoverPath } from '../utils/image.js';
+import cartAPI from '../api/cart.js';
+
 export default {
   name: 'ShoppingCart',
   data() {
     return {
-      cartItems: [
-        { id: 1, title: 'JavaScript高级程序设计', author: 'Matt Frisbie', price: 129.00, quantity: 1, stock: 100 },
-        { id: 2, title: 'Vue.js设计与实现', author: '霍春阳', price: 99.00, quantity: 2, stock: 50 }
-      ]
+      cartItems: [],
+      allChecked: false
     }
   },
   computed: {
+    // 计算选中商品的数量
+    selectedCount() {
+      return this.cartItems.filter(item => item.checked === 1).length;
+    },
+    
+    // 计算选中商品的总价格
+    selectedTotalPrice() {
+      return this.cartItems
+        .filter(item => item.checked === 1)
+        .reduce((total, item) => total + item.price * item.quantity, 0);
+    },
+    
+    // 计算所有商品的总价格
     totalPrice() {
       return this.cartItems.reduce((sum, item) => sum + (item.price * item.quantity), 0);
     },
+    
     shippingFee() {
       // 满100包邮
       return this.totalPrice >= 100 ? 0 : 10;
     },
+    
     grandTotal() {
       return this.totalPrice + this.shippingFee;
     }
   },
   methods: {
-    increaseQuantity(id) {
-      const item = this.cartItems.find(item => item.id === id);
-      if (item && item.quantity < item.stock) {
-        item.quantity++;
+    // 处理图书封面路径
+    getBookCoverPath(coverPath) {
+      return getBookCoverPath(coverPath);
+    },
+    
+    // 加载购物车数据
+    async loadCartItems() {
+      try {
+        const response = await cartAPI.getCartList();
+        // 确保正确处理后端返回的数据结构
+        this.cartItems = Array.isArray(response.data) ? response.data : [];
+      } catch (error) {
+        console.error('加载购物车数据失败:', error);
+        this.cartItems = [];
       }
     },
-    decreaseQuantity(id) {
-      const item = this.cartItems.find(item => item.id === id);
+    
+    // 增加商品数量
+    async increaseQuantity(cartId) {
+      const item = this.cartItems.find(item => item.cartId === cartId);
+      if (item) {
+        const newQuantity = item.quantity + 1;
+        try {
+          await cartAPI.updateQuantity(cartId, newQuantity);
+          item.quantity = newQuantity;
+        } catch (error) {
+          console.error('更新商品数量失败:', error);
+        }
+      }
+    },
+    
+    // 减少商品数量
+    async decreaseQuantity(cartId) {
+      const item = this.cartItems.find(item => item.cartId === cartId);
       if (item && item.quantity > 1) {
-        item.quantity--;
+        const newQuantity = item.quantity - 1;
+        try {
+          await cartAPI.updateQuantity(cartId, newQuantity);
+          item.quantity = newQuantity;
+        } catch (error) {
+          console.error('更新商品数量失败:', error);
+        }
       }
     },
-    updateQuantity(id, quantity) {
-      const item = this.cartItems.find(item => item.id === id);
+    
+    // 更新商品数量
+    async updateQuantity(cartId, quantity) {
+      const item = this.cartItems.find(item => item.cartId === cartId);
       if (item) {
         // 确保数量在有效范围内
-        item.quantity = Math.max(1, Math.min(quantity, item.stock));
+        const newQuantity = Math.max(1, quantity);
+        try {
+          await cartAPI.updateQuantity(cartId, newQuantity);
+          item.quantity = newQuantity;
+        } catch (error) {
+          console.error('更新商品数量失败:', error);
+          // 如果更新失败，恢复原来的数量
+          item.quantity = item.quantity;
+        }
       }
     },
-    removeItem(id) {
+    
+    // 更新商品选中状态
+    async updateChecked(cartId, checked) {
+      const item = this.cartItems.find(item => item.cartId === cartId);
+      if (item) {
+        try {
+          await cartAPI.updateChecked(cartId, checked ? 1 : 0);
+          item.checked = checked ? 1 : 0;
+        } catch (error) {
+          console.error('更新商品选中状态失败:', error);
+          // 如果更新失败，恢复原来的状态
+          item.checked = item.checked;
+        }
+      }
+    },
+    
+    // 删除商品
+    async removeItem(cartId) {
       if (confirm('确定要删除该商品吗？')) {
-        this.cartItems = this.cartItems.filter(item => item.id !== id);
+        try {
+          await cartAPI.deleteCartItem(cartId);
+          this.cartItems = this.cartItems.filter(item => item.cartId !== cartId);
+        } catch (error) {
+          console.error('删除商品失败:', error);
+        }
       }
     },
-    checkout() {
-      // 结算逻辑
-      this.$router.push('/order/confirm');
+    
+    // 全选/取消全选
+    async toggleAllChecked(event) {
+      const checked = event.target.checked;
+      const updatePromises = this.cartItems.map(item => 
+        this.updateChecked(item.cartId, checked)
+      );
+      try {
+        await Promise.all(updatePromises);
+        // 更新本地状态
+        this.cartItems.forEach(item => {
+          item.checked = checked ? 1 : 0;
+        });
+      } catch (error) {
+        console.error('批量更新选中状态失败:', error);
+      }
     },
-    loadCartItems() {
-      // 这里将来会从 localStorage 或 API 获取购物车数据
+    
+    // 批量删除
+    async batchDelete() {
+      if (this.selectedCount === 0) return;
+      
+      if (confirm(`确定要删除选中的 ${this.selectedCount} 件商品吗？`)) {
+        try {
+          // 获取选中的商品ID
+          const selectedIds = this.cartItems
+            .filter(item => item.checked === 1)
+            .map(item => item.cartId);
+          
+          // 调用批量删除API
+          await cartAPI.batchDeleteCartItems(selectedIds);
+          
+          // 从本地列表中移除
+          this.cartItems = this.cartItems.filter(item => item.checked !== 1);
+        } catch (error) {
+          console.error('批量删除失败:', error);
+        }
+      }
+    },
+    
+    // 结算
+    checkout() {
+      // 获取选中的购物车项ID
+      const selectedCartIds = this.cartItems
+        .filter(item => item.checked === 1)
+        .map(item => item.cartId);
+      
+      // 将选中的购物车项ID存储到localStorage中
+      localStorage.setItem('cartIdsForOrder', JSON.stringify(selectedCartIds));
+      
+      // 跳转到订单确认页面
+      this.$router.push('/order/confirm');
     }
   },
   mounted() {
@@ -275,9 +410,18 @@ h1 {
   justify-content: space-between;
   font-size: 18px;
   font-weight: bold;
-  margin-bottom: 20px;
+  margin-bottom: 15px;
   padding-top: 15px;
   border-top: 2px solid #f0f0f0;
+}
+
+.summary-grand-total {
+  display: flex;
+  justify-content: space-between;
+  font-size: 20px;
+  font-weight: bold;
+  margin-bottom: 20px;
+  color: #ff6b6b;
 }
 
 .total-price,
@@ -288,6 +432,16 @@ h1 {
 .grand-total {
   color: #ff6b6b;
   font-size: 20px;
+  font-weight: bold;
+}
+
+.summary-selected {
+  display: flex;
+  justify-content: space-between;
+  margin-bottom: 20px;
+  padding: 10px;
+  background-color: #f8f9fa;
+  border-radius: 4px;
 }
 
 .btn-checkout {
@@ -345,6 +499,38 @@ h1 {
 
 .btn-go-shopping:hover {
   background-color: #5a67d8;
+}
+
+.cart-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  margin-bottom: 20px;
+}
+
+.cart-header h1 {
+  font-size: 24px;
+  color: #333;
+  margin: 0;
+}
+
+.btn-batch-delete {
+  background-color: #ff4757;
+  color: white;
+  border: none;
+  padding: 8px 16px;
+  border-radius: 4px;
+  cursor: pointer;
+  font-size: 14px;
+}
+
+.btn-batch-delete:hover:not(:disabled) {
+  background-color: #ff2e43;
+}
+
+.btn-batch-delete:disabled {
+  background-color: #ccc;
+  cursor: not-allowed;
 }
 
 /* 响应式设计 */

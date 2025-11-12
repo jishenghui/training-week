@@ -9,6 +9,8 @@ const UserCenter = () => import('@/views/UserCenter.vue')
 const Login = () => import('@/views/Login.vue')
 const Register = () => import('@/views/Register.vue')
 const OrderConfirm = () => import('@/views/OrderConfirm.vue')
+const OrderPayment = () => import('@/views/OrderPayment.vue')
+const OrderSuccess = () => import('@/views/OrderSuccess.vue')
 const Orders = () => import('@/views/Orders.vue')
 const OrderDetail = () => import('@/views/OrderDetail.vue')
 const BookReview = () => import('@/views/BookReview.vue')
@@ -59,6 +61,16 @@ const routes = [
     }
   },
   {
+    path: '/admin',
+    name: 'Admin',
+    component: () => import('@/views/Admin.vue'),
+    meta: {
+      title: '管理后台',
+      requiresAuth: true,
+      requiresAdmin: true
+    }
+  },
+  {
     path: '/login',
     name: 'Login',
     component: Login,
@@ -80,6 +92,25 @@ const routes = [
     component: OrderConfirm,
     meta: {
       title: '确认订单',
+      requiresAuth: true
+    }
+  },
+  {
+    path: '/order/payment',
+    name: 'OrderPayment',
+    component: OrderPayment,
+    meta: {
+      title: '订单支付',
+      requiresAuth: true
+    }
+  },
+  {
+    path: '/order/success/:orderId',
+    name: 'OrderSuccess',
+    component: OrderSuccess,
+    props: true,
+    meta: {
+      title: '支付成功',
       requiresAuth: true
     }
   },
@@ -141,14 +172,33 @@ router.beforeEach((to, from, next) => {
   
   // 验证是否需要登录
   const requiresAuth = to.matched.some(record => record.meta.requiresAuth)
+  // 验证是否需要管理员权限
+  const requiresAdmin = to.matched.some(record => record.meta.requiresAdmin)
+  
   // 检查是否已登录（通过Spring Session，兼容原有token逻辑）
   const isLoggedIn = localStorage.getItem('bookUser') || localStorage.getItem('isLoggedIn') === 'true'
+  
+  // 获取用户信息
+  let userInfo = null;
+  try {
+    const userInfoStr = localStorage.getItem('userInfo');
+    if (userInfoStr) {
+      userInfo = JSON.parse(userInfoStr);
+    }
+  } catch (error) {
+    console.error('解析用户信息失败:', error);
+  }
   
   if (requiresAuth && !isLoggedIn) {
     // 需要登录但未登录，重定向到登录页
     next({
       path: '/login',
       query: { redirect: to.fullPath } // 记录原始路径，以便登录后跳转回来
+    })
+  } else if (requiresAdmin && (!userInfo || userInfo.role !== 1)) {
+    // 需要管理员权限但用户不是管理员，重定向到首页
+    next({
+      path: '/'
     })
   } else {
     next()

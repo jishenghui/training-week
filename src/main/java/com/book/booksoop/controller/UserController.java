@@ -196,15 +196,16 @@ public class UserController {
      * @param file 头像文件
      * @return
      */
-    @PostMapping("/upload/avatar")
-    public AjaxJson uploadAvatar(@RequestParam("file") MultipartFile file) {
+    @PostMapping(value = "/upload/avatar", consumes = "multipart/form-data")
+    public AjaxJson uploadAvatar(@RequestParam(value = "file", required = false) MultipartFile file) {
         UserVO currentUser = UserContext.getCurrentUser();
         if (currentUser == null) {
             return AjaxJson.getNotLogin();
         }
 
-        if (file.isEmpty()) {
-            return AjaxJson.getError("上传文件不能为空");
+        // 检查文件是否存在
+        if (file == null || file.isEmpty()) {
+            return AjaxJson.getError("上传文件不能为空，请确保选择了有效的文件");
         }
 
         try {

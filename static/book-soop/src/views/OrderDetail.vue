@@ -35,7 +35,7 @@
             class="order-product"
           >
             <div class="product-cover">
-              <img v-if="item.cover_image" :src="item.cover_image" :alt="item.book_name || item.title">
+              <img v-if="item.cover_image" :src="getBookCoverPath(item.cover_image)" :alt="item.book_name || item.title">
               <span v-else>{{ (item.book_name || item.title).charAt(0) }}</span>
             </div>
             <div class="product-info">
@@ -105,6 +105,7 @@
 <script>
 import api from '../api/index.js';
 import orderAPI from '../api/order.js';
+import { getBookCoverPath } from '../utils/image.js';
 
 export default {
   name: 'OrderDetail',
@@ -180,6 +181,11 @@ export default {
       } finally {
         this.loading = false;
       }
+    },
+
+    // 处理图书封面路径
+    getBookCoverPath(coverPath) {
+      return getBookCoverPath(coverPath);
     },
     
     formatDate(date) {

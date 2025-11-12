@@ -5,10 +5,13 @@ import com.book.booksoop.entity.Cart;
 import com.book.booksoop.service.ICartService;
 import com.book.booksoop.utils.AjaxJson;
 import com.book.booksoop.utils.UserContext;
+import com.book.booksoop.vo.CartVO;
 import com.book.booksoop.vo.UserVO;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.web.bind.annotation.*;
 
+
+import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
 
@@ -37,6 +40,22 @@ public class CartController {
             return AjaxJson.getNotLogin();
         }
         return AjaxJson.getSuccessData(cartService.getCartList(currentUser.getUserId()));
+    }
+
+    /**
+     * 根据购物车ID数组获取购物车项
+     * @param requestData 请求数据，包含cartIds字段
+     * @return 购物车项列表
+     */
+    @PostMapping("/itemsByIds")
+    public AjaxJson getCartItemsByIds(@RequestBody Map<String, List<Integer>> requestData) {
+        List<Integer> cartIds = requestData.get("cartIds");
+        if (cartIds == null || cartIds.isEmpty()) {
+            return AjaxJson.getSuccessData(new ArrayList<>());
+        }
+
+        List<CartVO> cartItems = cartService.getCartItemsByIds(cartIds);
+        return AjaxJson.getSuccessData(cartItems);
     }
 
     /**

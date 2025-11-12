@@ -9,7 +9,7 @@ const cartAPI = {
    * @returns {Promise}
    */
   getCartList: () => {
-    return request.get('/cart');
+    return request.get('/cart/list');
   },
 
   /**
@@ -18,7 +18,7 @@ const cartAPI = {
    * @returns {Promise}
    */
   addToCart: (cartData) => {
-    return request.post('/cart', cartData);
+    return request.post('/cart/add', cartData);
   },
 
   /**
@@ -28,7 +28,7 @@ const cartAPI = {
    * @returns {Promise}
    */
   updateQuantity: (cartId, quantity) => {
-    return request.put(`/cart/quantity/${cartId}`, { quantity });
+    return request.put('/cart/update', { cartId, quantity });
   },
 
   /**
@@ -38,7 +38,7 @@ const cartAPI = {
    * @returns {Promise}
    */
   updateChecked: (cartId, checked) => {
-    return request.put(`/cart/checked/${cartId}`, { checked });
+    return request.put('/cart/update', { cartId, checked });
   },
 
   /**
@@ -47,7 +47,7 @@ const cartAPI = {
    * @returns {Promise}
    */
   deleteCartItem: (cartId) => {
-    return request.delete(`/cart/${cartId}`);
+    return request.delete(`/cart/delete/${cartId}`);
   },
 
   /**
@@ -57,7 +57,7 @@ const cartAPI = {
    */
   batchDeleteCartItems: (cartIds) => {
     // 由于delete方法通常不适合传递复杂数据，这里使用post方法
-    return request.post('/cart/batch-delete', { cartIds });
+    return request.post('/cart/batchDelete', { cartIds });
   },
 
   /**
@@ -73,7 +73,7 @@ const cartAPI = {
    * @returns {Promise}
    */
   clearCart: () => {
-    return request.delete('/cart');
+    return request.delete('/cart/clear');
   },
 
   /**
@@ -85,6 +85,16 @@ const cartAPI = {
       const count = (response.data || []).reduce((sum, item) => sum + item.quantity, 0);
       return { ...response, data: count };
     });
+  },
+
+  /**
+   * 根据ID获取购物车项详情
+   * @param {Array<number>} cartIds - 购物车ID数组
+   * @returns {Promise}
+   */
+  getCartItemsByIds: (cartIds) => {
+    // 使用post方法传递ID数组，包装在requestData对象中
+    return request.post('/cart/itemsByIds', { cartIds: cartIds });
   }
 };
 

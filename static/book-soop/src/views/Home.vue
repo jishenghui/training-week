@@ -17,7 +17,7 @@
             <div class="book-item" v-for="book in recommendedBooks" :key="book.bookId">
           <router-link :to="`/book/${book.bookId}`">
             <div class="book-cover">
-              <img v-if="book.coverImage" :src="book.coverImage" :alt="book.bookName" style="max-width: 100%; max-height: 100%;">
+              <img v-if="book.coverImage" :src="getBookCoverPath(book.coverImage)" :alt="book.bookName" style="max-width: 100%; max-height: 100%;">
               <span v-else>{{ book.bookName }}</span>
             </div>
             <div class="book-info">
@@ -45,6 +45,7 @@
 
 <script>
 import api from '../api/index.js';
+import { getBookCoverPath } from '../utils/image.js';
 
 export default {
   name: 'Home',
@@ -69,6 +70,11 @@ export default {
         console.error('获取推荐图书失败:', error);
         this.recommendedBooks = []; // 清除mock数据，确保完全从后端获取
       }
+    },
+
+    // 处理图书封面路径
+    getBookCoverPath(coverPath) {
+      return getBookCoverPath(coverPath);
     },
     
     // 获取图书分类

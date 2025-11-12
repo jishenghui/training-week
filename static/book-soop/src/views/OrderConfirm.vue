@@ -15,18 +15,18 @@
         <div class="address-select">
           <div 
             v-for="(address, index) in addresses" 
-            :key="address.id"
+            :key="address.addressId"
             class="address-item"
-            :class="{ active: selectedAddress === address.id }"
-            @click="selectedAddress = address.id"
+            :class="{ active: selectedAddress === address.addressId }"
+            @click="selectedAddress = address.addressId"
           >
             <div class="address-info">
               <div class="address-header">
-                <span class="recipient">{{ address.recipient }}</span>
+                <span class="recipient">{{ address.receiver }}</span>
                 <span class="phone">{{ address.phone }}</span>
                 <span v-if="address.isDefault" class="default-tag">默认</span>
               </div>
-              <p class="address-detail">{{ address.province }}{{ address.city }}{{ address.district }}{{ address.detail }}</p>
+              <p class="address-detail">{{ address.fullAddress }}</p>
             </div>
           </div>
           <div class="add-address">
@@ -50,7 +50,10 @@
             <tr v-for="item in orderItems" :key="item.id">
               <td>
                 <div class="order-item-info">
-                  <div class="item-cover">{{ item.title }}</div>
+                  <div class="item-cover">
+                    <img v-if="item.coverImage" :src="getBookCoverPath(item.coverImage)" :alt="item.title" style="max-width: 100%; max-height: 100%;">
+                    <span v-else>{{ item.title }}</span>
+                  </div>
                   <div class="item-details">
                     <p class="item-title">{{ item.title }}</p>
                     <p class="item-author">{{ item.author }}</p>
@@ -133,27 +136,22 @@
 </template>
 
 <script>
+import { getBookCoverPath } from '../utils/image.js';
+import userAPI from '../api/user.js';
+import orderAPI from '../api/order.js';
+import cartAPI from '../api/cart.js';
+import addressAPI from '../api/address.js';
+
 export default {
   name: 'OrderConfirm',
   data() {
     return {
-      selectedAddress: 1,
+      selectedAddress: null,
       selectedDelivery: 1,
       selectedPayment: 1,
       orderRemark: '',
       showAddAddress: false,
-      addresses: [
-        {
-          id: 1,
-          recipient: '张三',
-          phone: '13800138000',
-          province: '北京市',
-          city: '北京市',
-          district: '朝阳区',
-          detail: '某某街道某某小区1号楼101室',
-          isDefault: true
-        }
-      ],
+      addresses: [],
       deliveryOptions: [
         { id: 1, name: '快递配送', fee: 0, time: '2-3天' },
         { id: 2, name: '加急配送', fee: 20, time: '1天内' }
@@ -163,10 +161,8 @@ export default {
         { id: 2, name: '微信支付', icon: '💚' },
         { id: 3, name: '银行卡支付', icon: '🏦' }
       ],
-      orderItems: [
-        { id: 1, title: 'JavaScript高级程序设计', author: 'Matt Frisbie', price: 129.00, quantity: 1 },
-        { id: 2, title: 'Vue.js设计与实现', author: '霍春阳', price: 99.00, quantity: 2 }
-      ]
+      orderItems: [],
+      cartIds: [] // 用于存储购物车ID
     }
   },
   computed: {
@@ -182,29 +178,157 @@ export default {
     }
   },
   methods: {
+    // 处理图书封面路径
+    getBookCoverPath(coverPath) {
+      return getBookCoverPath(coverPath);
+    },
+    
+    // 加载用户地址
+    async loadUserAddresses() {
+      try {
+        const response = await addressAPI.getAddressList();
+        if (response.code === 200) {
+          this.addresses = response.data || [];
+          // 设置默认地址
+          const defaultAddress = this.addresses.find(address => address.isDefault);
+          if (defaultAddress) {
+            this.selectedAddress = defaultAddress.addressId;
+          } else if (this.addresses.length > 0) {
+            this.selectedAddress = this.addresses[0].addressId;
+          }
+        }
+      } catch (error) {
+        console.error('加载用户地址失败:', error);
+      }
+    },
+    
+    // 加载订单项（从购物车或直接购买）
+    async loadOrderItems() {
+      try {
+        // 检查是否是从商品详情页直接购买
+        const bookId = this.$route.query.bookId;
+        const quantity = this.$route.query.quantity;
+        
+        if (bookId && quantity) {
+          // 直接购买的情况
+          // 导入bookAPI模块
+          const bookAPI = await import('../api/book.js').then(module => module.default);
+          const bookResponse = await bookAPI.getBookDetail(bookId);
+          if (bookResponse.code === 200) {
+            const book = bookResponse.data;
+            this.orderItems = [{
+              bookId: book.bookId,
+              title: book.bookName,
+              author: '', // BookVO中没有author字段，或者需要从其他地方获取
+              coverImage: book.coverImage,
+              price: book.price,
+              quantity: parseInt(quantity)
+            }];
+          }
+        } else {
+          // 从购物车购买的情况
+          const cartIdsStr = localStorage.getItem('cartIdsForOrder');
+          if (cartIdsStr) {
+            this.cartIds = JSON.parse(cartIdsStr);
+            // 调用API获取购物车项详情
+            const response = await cartAPI.getCartItemsByIds(this.cartIds);
+            if (response.code === 200) {
+              this.orderItems = response.data.map(item => ({
+                bookId: item.bookId,
+                title: item.bookName,
+                author: '', // CartVO中没有author字段
+                coverImage: item.coverImage,
+                price: item.price,
+                quantity: item.quantity
+              }));
+            }
+          }
+        }
+      } catch (error) {
+        console.error('加载订单项失败:', error);
+      }
+    },
+    
     submitOrder() {
       // 提交订单逻辑
-      // 在实际应用中，这里会调用 request.js 中的 post 方法发送订单数据
-      const orderData = {
-        addressId: this.selectedAddress,
-        deliveryId: this.selectedDelivery,
-        paymentId: this.selectedPayment,
-        remark: this.orderRemark,
-        items: this.orderItems,
-        totalAmount: this.grandTotal
-      };
+      if (!this.selectedAddress) {
+        alert('请选择收货地址');
+        return;
+      }
+      
+      // 检查是否是从商品详情页直接购买
+      const bookId = this.$route.query.bookId;
+      const quantity = this.$route.query.quantity;
+      
+      let orderData;
+      if (bookId && quantity) {
+        // 直接购买的情况，构造包含商品信息的订单数据
+        // 确保orderItems中有数据
+        if (this.orderItems && this.orderItems.length > 0) {
+          orderData = {
+            addressId: this.selectedAddress,
+            items: [{
+              bookId: this.orderItems[0].bookId,
+              quantity: this.orderItems[0].quantity
+            }],
+            payType: this.selectedPayment
+          };
+        } else {
+          alert('订单商品信息不完整');
+          return;
+        }
+      } else {
+        // 从购物车购买的情况
+        orderData = {
+          addressId: this.selectedAddress,
+          cartIds: this.cartIds,
+          payType: this.selectedPayment
+        };
+      }
+      
       console.log('订单数据:', orderData);
       
-      alert('订单提交成功！');
-      // 跳转到订单列表页
-      this.$router.push('/orders');
+      // 调用API创建订单
+      orderAPI.createOrder(orderData)
+        .then(response => {
+          if (response.code === 200) {
+            // 检查返回的订单ID是否有效
+            const orderId = response.data;
+            if (!orderId) {
+              alert('订单提交失败：未返回有效的订单ID');
+              return;
+            }
+            
+            // 清除购物车中的商品（仅当从购物车购买时）
+            if (!bookId || !quantity) {
+              // 从购物车购买的情况
+              if (this.cartIds && this.cartIds.length > 0) {
+                cartAPI.batchDeleteCartItems(this.cartIds);
+              }
+            }
+            
+            // 跳转到订单支付页
+            this.$router.push(`/order/payment?orderId=${orderId}`);
+          } else {
+            alert('订单提交失败：' + response.message);
+          }
+        })
+        .catch(error => {
+          console.error('订单提交失败:', error);
+          alert('订单提交失败，请稍后重试');
+        });
     }
   },
   mounted() {
-    // 检查是否登录
-    if (!localStorage.getItem('token')) {
+    // 检查是否登录（与路由守卫保持一致）
+    const isLoggedIn = localStorage.getItem('bookUser') || localStorage.getItem('isLoggedIn') === 'true';
+    if (!isLoggedIn) {
       this.$router.push('/login');
     }
+    
+    // 加载用户地址和订单项
+    this.loadUserAddresses();
+    this.loadOrderItems();
   }
 }
 </script>

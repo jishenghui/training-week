@@ -119,6 +119,18 @@ public class CartServiceImpl extends ServiceImpl<CartMapper, Cart> implements IC
         return this.remove(wrapper);
     }
 
+    @Override
+    public List<CartVO> getCartItemsByIds(List<Integer> cartIds) {
+        if (cartIds == null || cartIds.isEmpty()) {
+            return new ArrayList<>();
+        }
+        
+        QueryWrapper<Cart> wrapper = new QueryWrapper<>();
+        wrapper.in("cart_id", cartIds);
+        List<Cart> carts = this.list(wrapper);
+        return convertToCartVOList(carts);
+    }
+
     // 辅助方法：将Cart实体转换为CartVO
     private CartVO convertToCartVO(Cart cart) {
         CartVO cartVO = new CartVO();
@@ -148,3 +160,5 @@ public class CartServiceImpl extends ServiceImpl<CartMapper, Cart> implements IC
         return cartVOList;
     }
 }
+
+

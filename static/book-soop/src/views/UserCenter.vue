@@ -5,7 +5,7 @@
       <div class="user-sidebar">
         <div class="user-info">
             <div class="avatar">
-              <img v-if="userInfo.avatar" :src="userInfo.avatar" :alt="userInfo.username" class="avatar-img">
+              <img v-if="userInfo.avatar" :src="getAvatarPath(userInfo.avatar)" :alt="userInfo.username" class="avatar-img">
               <span v-else>{{ userInfo.username ? userInfo.username.charAt(0).toUpperCase() : 'U' }}</span>
             </div>
             <h3>{{ userInfo.username || '用户' }}</h3>
@@ -77,16 +77,16 @@
               <div v-for="order in orders" :key="order.orderId" class="order-card">
                 <div class="order-header">
                   <div class="order-no">订单号：{{ order.orderNo }}</div>
-                  <div class="order-status" :class="'status-' + order.status">
-                    {{ getOrderStatusText(order.status) }}
+                  <div class="order-status" :class="'status-' + order.orderStatus">
+                    {{ getOrderStatusText(order.orderStatus) }}
                   </div>
                 </div>
                 <div class="order-items">
-                  <div v-for="item in order.orderItems" :key="item.orderItemId" class="order-item">
-                    <img :src="item.bookPic" :alt="item.bookName" class="item-image">
+                  <div v-for="item in order.orderItems" :key="item.itemId" class="order-item">
+                    <img :src="getBookCoverPath(item.coverImage)" :alt="item.bookName" class="item-image">
                     <div class="item-details">
                       <div class="item-name">{{ item.bookName }}</div>
-                      <div class="item-price">¥{{ item.bookPrice }}</div>
+                      <div class="item-price">¥{{ item.price }}</div>
                       <div class="item-quantity">数量：{{ item.quantity }}</div>
                     </div>
                   </div>
@@ -156,7 +156,7 @@
                   <label>头像：</label>
                   <div class="avatar-upload">
                     <div class="current-avatar">
-                      <img v-if="editForm.avatar" :src="editForm.avatar" :alt="editForm.username" class="avatar-preview">
+                      <img v-if="editForm.avatar" :src="getAvatarPath(editForm.avatar)" :alt="editForm.username" class="avatar-preview">
                       <div v-else class="avatar-placeholder">暂无头像</div>
                     </div>
                     <input type="file" ref="avatarInput" @change="handleAvatarChange" accept="image/*" class="file-input">
@@ -195,6 +195,7 @@
 
 <script>
 import userAPI from '../api/user.js';
+import { getAvatarPath, getBookCoverPath } from '../utils/image.js';
 
 export default {
   name: 'UserCenter',
@@ -227,6 +228,16 @@ export default {
     }
   },
   methods: {
+    // 处理头像路径
+    getAvatarPath(avatarPath) {
+      return getAvatarPath(avatarPath);
+    },
+
+    // 处理图书封面路径
+    getBookCoverPath(coverPath) {
+      return getBookCoverPath(coverPath);
+    },
+    
     setActiveTab(tab) {
       this.activeTab = tab;
     },
@@ -266,7 +277,7 @@ export default {
       try {
         // 创建FormData对象
         const formData = new FormData();
-        formData.append('avatar', this.selectedFile);
+        formData.append('file', this.selectedFile);  // 修复：参数名应为'file'以匹配后端接口
         formData.append('userId', this.editForm.userId);
         
         // 调用API上传头像
@@ -316,14 +327,32 @@ export default {
         };
         
         const response = await userAPI.updatePassword(passwordData);
-        if (response.code === 200) {
-          this.$message.success('密码修改成功');
-          // 清空密码表单
-          this.passwordForm.oldPassword = '';
-          this.passwordForm.newPassword = '';
-          this.passwordForm.confirmPassword = '';
+        console.log('密码修改响应:', response); // 添加调试日志
+        
+        // 根据实际响应结构调整判断条件
+        if (response && response.code === 200) {
+          this.$message.success(response.msg || '密码修改成功');
+          // 密码修改成功后直接执行退出登录操作
+          console.log('密码修改成功，正在退出登录...');
+          try {
+            // 调用后端登出接口
+            await userAPI.logout();
+          } catch (logoutError) {
+            console.error('登出请求失败:', logoutError);
+          } finally {
+            // 清除本地登录状态
+            localStorage.removeItem('token');
+            localStorage.removeItem('username');
+            localStorage.removeItem('userInfo');
+            localStorage.removeItem('isLoggedIn');
+            // 重定向到首页并刷新页面
+            this.$router.push('/');
+            // 刷新页面以确保所有状态都被清除
+            window.location.reload();
+          }
         } else {
-          this.$message.error(response.message || '密码修改失败');
+          // 处理可能的错误响应
+          this.$message.error(response ? (response.msg || '密码修改失败') : '密码修改失败');
         }
       } catch (error) {
         console.error('密码修改失败:', error);

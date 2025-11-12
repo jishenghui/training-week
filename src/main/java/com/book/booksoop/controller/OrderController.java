@@ -9,6 +9,8 @@ import com.book.booksoop.vo.UserVO;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.web.bind.annotation.*;
 
+import java.util.ArrayList;
+import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 
@@ -30,7 +32,7 @@ public class OrderController {
     /**
      * 创建订单
      */
-    @PostMapping("/create")
+    @PostMapping("")
     public AjaxJson createOrder(@RequestBody Map<String, Object> requestData) {
         UserVO currentUser = UserContext.getCurrentUser();
         if (currentUser == null) {
@@ -39,17 +41,41 @@ public class OrderController {
 
         Integer userId = currentUser.getUserId();
         Integer addressId = (Integer) requestData.get("addressId");
-        List<Integer> cartIds = (List<Integer>) requestData.get("cartIds");
         Integer payType = (Integer) requestData.get("payType");
 
-        if (addressId == null || cartIds == null || cartIds.isEmpty() || payType == null) {
+        // 检查是否是直接购买（包含items参数）
+        List<Map<String, Object>> items = (List<Map<String, Object>>) requestData.get("items");
+        List<Integer> cartIds = (List<Integer>) requestData.get("cartIds");
+
+        // 验证参数
+        if (addressId == null || payType == null) {
+            return AjaxJson.getError("参数错误");
+        }
+
+        // 确保items或cartIds至少有一个不为空
+        if ((items == null || items.isEmpty()) && (cartIds == null || cartIds.isEmpty())) {
             return AjaxJson.getError("参数错误");
         }
 
         try {
-            Integer orderId = orderService.createOrder(userId, addressId, cartIds, payType);
+            Integer orderId;
+            if (items != null && !items.isEmpty()) {
+                // 直接购买的情况，需要转换items为cartIds格式
+                // 这里我们直接调用订单服务的重载方法处理直接购买
+                List<Integer> bookIds = new ArrayList<>();
+                List<Integer> quantities = new ArrayList<>();
+                for (Map<String, Object> item : items) {
+                    bookIds.add((Integer) item.get("bookId"));
+                    quantities.add((Integer) item.get("quantity"));
+                }
+                orderId = orderService.createOrder(userId, addressId, bookIds, quantities, payType);
+            } else {
+                // 购物车购买的情况
+                orderId = orderService.createOrder(userId, addressId, cartIds, payType);
+            }
             return AjaxJson.getSuccessData(orderId);
         } catch (Exception e) {
+            e.printStackTrace();
             return AjaxJson.getError(e.getMessage());
         }
     }
@@ -97,14 +123,21 @@ public class OrderController {
     /**
      * 支付订单
      */
-    @PostMapping("/pay/{orderId}")
-    public AjaxJson payOrder(@PathVariable Integer orderId, @RequestBody Map<String, String> payInfo) {
+    @PutMapping("/pay/{orderId}")
+    public AjaxJson payOrder(@PathVariable Integer orderId, @RequestBody Map<String, Object> payInfo) {
         UserVO currentUser = UserContext.getCurrentUser();
         if (currentUser == null) {
             return AjaxJson.getNotLogin();
         }
 
-        boolean result = orderService.payOrder(orderId, currentUser.getUserId(), payInfo);
+        // 从payInfo中提取支付方式
+        Integer paymentMethod = (Integer) payInfo.get("paymentMethod");
+        Map<String, String> paymentData = new HashMap<>();
+        if (paymentMethod != null) {
+            paymentData.put("paymentMethod", paymentMethod.toString());
+        }
+
+        boolean result = orderService.payOrder(orderId, currentUser.getUserId(), paymentData);
         return result ? AjaxJson.getSuccess("支付成功") : AjaxJson.getError("支付失败");
     }
 
@@ -147,7 +180,7 @@ public class OrderController {
         }
 
         // 检查是否是管理员
-        if (!"admin".equals(currentUser.getRole())) {
+        if (currentUser.getRole()!=1) {
             return AjaxJson.getError("无权限");
         }
 

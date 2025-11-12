@@ -120,8 +120,9 @@ INSERT INTO book_category (category_name, parent_id)
 VALUES ('文学', 0),
        ('科幻', 0),
        ('编程', 0),
-       ('中国文学', 1),
-       ('外国文学', 1);
+       ('中国文学', 0),
+       ('外国文学', 0),
+       ('玄幻',0);
 
 -- 3. 图书数据
 INSERT INTO book (book_name, category_id, author, publisher, price, stock, cover_image, description)
@@ -147,3 +148,5 @@ VALUES ('20231110001', 2, 1, 166.80, 10.00, 1, 3);
 INSERT INTO order_item (order_id, book_id, book_name, cover_image, price, quantity, total_price)
 VALUES (1, 1, '三体', '../images/santi.png', 58.00, 2, 116.00),
        (1, 3, '红楼梦', '../images/hongloumeng.png', 49.80, 1, 49.80);
+
+

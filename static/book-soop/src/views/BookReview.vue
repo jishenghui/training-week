@@ -5,7 +5,7 @@
       <!-- 商品信息 -->
       <div class="book-info" v-if="book">
         <div class="book-cover">
-          <img v-if="book.coverImage" :src="book.coverImage" :alt="book.title">
+          <img v-if="book.coverImage" :src="getBookCoverPath(book.coverImage)" :alt="book.title">
           <span v-else>{{ book.title.charAt(0) }}</span>
         </div>
         <div class="book-details">
@@ -158,6 +158,7 @@
 <script>
 import api from '../api/index.js';
 import { getToken } from '../utils/auth.js';
+import { getBookCoverPath } from '../utils/image.js';
 
 export default {
   name: 'BookReview',
@@ -223,6 +224,11 @@ export default {
     }
   },
   methods: {
+    // 处理图书封面路径
+    getBookCoverPath(coverPath) {
+      return getBookCoverPath(coverPath);
+    },
+    
     async loadBookInfo() {
       try {
         const response = await api.book.getBookDetail(parseInt(this.bookId));

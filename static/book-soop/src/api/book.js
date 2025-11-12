@@ -82,6 +82,19 @@ const bookAPI = {
    */
   getHotBooks: (limit = 10) => {
     return request.get('/book/hot', { limit });
+  },
+  
+  /**
+   * 上传图书封面
+   * @param {FormData} formData - 包含图片文件的表单数据
+   * @returns {Promise}
+   */
+  uploadCover: (formData) => {
+    return request.post('/book/upload/cover', formData, {
+      headers: {
+        'Content-Type': 'multipart/form-data'
+      }
+    });
   }
 };
 

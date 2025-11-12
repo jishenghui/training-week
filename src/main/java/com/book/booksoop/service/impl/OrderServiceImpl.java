@@ -49,7 +49,7 @@ public class OrderServiceImpl extends ServiceImpl<OrderMapper, Order> implements
     private IBookService bookService;
 
     /**
-     * 创建订单（事务管理）
+     * 创建订单（从购物车，事务管理）
      */
     @Transactional(rollbackFor = Exception.class)
     @Override
@@ -130,6 +130,89 @@ public class OrderServiceImpl extends ServiceImpl<OrderMapper, Order> implements
 
         // 7. 删除购物车中的商品
         cartMapper.deleteBatchIds(cartIds);
+
+        return order.getOrderId();
+    }
+
+    /**
+     * 创建订单（直接购买，事务管理）
+     */
+    @Transactional(rollbackFor = Exception.class)
+    @Override
+    public Integer createOrder(Integer userId, Integer addressId, List<Integer> bookIds, List<Integer> quantities, Integer payType) {
+        // 1. 验证地址是否存在
+        Address address = addressMapper.selectById(addressId);
+        if (address == null || !address.getUserId().equals(userId)) {
+            throw new RuntimeException("收货地址不存在");
+        }
+
+        // 2. 验证参数一致性
+        if (bookIds.size() != quantities.size()) {
+            throw new RuntimeException("图书ID和数量不匹配");
+        }
+
+        // 3. 计算订单金额和检查库存
+        BigDecimal totalAmount = BigDecimal.ZERO;
+        List<OrderItem> orderItems = new ArrayList<>();
+
+        for (int i = 0; i < bookIds.size(); i++) {
+            Integer bookId = bookIds.get(i);
+            Integer quantity = quantities.get(i);
+
+            Book book = bookMapper.selectById(bookId);
+            if (book == null) {
+                throw new RuntimeException("商品不存在");
+            }
+
+            if (book.getStock() < quantity) {
+                throw new RuntimeException("商品" + book.getBookName() + "库存不足");
+            }
+
+            // 计算商品总价
+            BigDecimal itemTotal = book.getPrice().multiply(BigDecimal.valueOf(quantity));
+            totalAmount = totalAmount.add(itemTotal);
+
+            // 创建订单项
+            OrderItem orderItem = new OrderItem();
+            orderItem.setBookId(book.getBookId());
+            orderItem.setBookName(book.getBookName());
+            orderItem.setCoverImage(book.getCoverImage());
+            orderItem.setPrice(book.getPrice());
+            orderItem.setQuantity(quantity);
+            orderItem.setTotalPrice(itemTotal);
+            orderItems.add(orderItem);
+        }
+
+        // 4. 创建订单
+        Order order = new Order();
+        order.setOrderNo(generateOrderNo());
+        order.setUserId(userId);
+        order.setAddressId(addressId);
+//        order.setReceiver(address.getReceiver());
+//        order.setPhone(address.getPhone());
+//        order.setFullAddress(address.getFullAddress());
+        order.setTotalAmount(totalAmount);
+        order.setFreight(BigDecimal.ZERO); // 免运费
+        order.setPayType(payType);
+        order.setOrderStatus(1); // 待付款
+        order.setCreateTime(LocalDateTime.now());
+
+        if (!save(order)) {
+            throw new RuntimeException("创建订单失败");
+        }
+
+        // 5. 保存订单项
+        for (OrderItem orderItem : orderItems) {
+            orderItem.setOrderId(order.getOrderId());
+            orderItemMapper.insert(orderItem);
+        }
+
+        // 6. 更新图书库存
+        for (int i = 0; i < bookIds.size(); i++) {
+            bookService.updateStock(bookIds.get(i), quantities.get(i));
+        }
+
+        // 注意：直接购买不需要删除购物车中的商品
 
         return order.getOrderId();
     }
@@ -302,18 +385,23 @@ public class OrderServiceImpl extends ServiceImpl<OrderMapper, Order> implements
         orderVO.setOrderNo(order.getOrderNo());
         orderVO.setUserId(order.getUserId());
         orderVO.setAddressId(order.getAddressId());
-//        orderVO.setReceiver(order.getReceiver());
-//        orderVO.setPhone(order.getPhone());
-//        orderVO.setFullAddress(order.getFullAddress());
+        
+        // 获取地址信息
+        if (order.getAddressId() != null) {
+            Address address = addressMapper.selectById(order.getAddressId());
+            if (address != null) {
+                orderVO.setReceiver(address.getReceiver());
+                orderVO.setPhone(address.getPhone());
+                orderVO.setFullAddress(address.getFullAddress());
+            }
+        }
+        
         orderVO.setTotalAmount(order.getTotalAmount());
         orderVO.setFreight(order.getFreight());
         orderVO.setPayType(order.getPayType());
         orderVO.setOrderStatus(order.getOrderStatus());
         orderVO.setOrderStatusName(getOrderStatusName(order.getOrderStatus()));
         orderVO.setCreateTime(order.getCreateTime());
-//        orderVO.setPayTime(order.getPayTime());
-//        orderVO.setShipTime(order.getShipTime());
-//        orderVO.setConfirmTime(order.getConfirmTime());
 
         // 获取订单项
         List<OrderItem> orderItems = orderItemMapper.selectList(new QueryWrapper<OrderItem>().eq("order_id", order.getOrderId()));

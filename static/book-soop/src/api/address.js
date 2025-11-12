@@ -9,7 +9,7 @@ const addressAPI = {
    * @returns {Promise}
    */
   getAddressList: () => {
-    return request.get('/address');
+    return request.get('/address/list');
   },
 
   /**

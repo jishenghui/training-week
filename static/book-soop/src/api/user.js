@@ -23,11 +23,11 @@ const userAPI = {
 
   /**
    * 删除用户
-   * @param {Object} userData - 用户数据
+   * @param {number} id - 用户ID
    * @returns {Promise}
    */
-  deleteUser: (userData) => {
-    return request.delete('/user/delete', userData);
+  deleteUser: (id) => {
+    return request.delete(`/user/delete/${id}`);
   },
 
   /**

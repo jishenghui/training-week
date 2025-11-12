@@ -54,4 +54,11 @@ public interface ICartService extends IService<Cart> {
      * 清空用户购物车
      */
     boolean clearCart(Integer userId);
+    
+    /**
+     * 根据购物车ID列表获取购物车项
+     * @param cartIds 购物车ID列表
+     * @return 购物车项列表
+     */
+    List<CartVO> getCartItemsByIds(List<Integer> cartIds);
 }
