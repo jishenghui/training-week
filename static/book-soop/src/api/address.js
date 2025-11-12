@@ -34,12 +34,12 @@ const addressAPI = {
    * @param {Object} addressData - 地址数据
    * @param {string} addressData.receiver - 收货人
    * @param {string} addressData.phone - 电话
-   * @param {string} addressData.address - 完整地址
+   * @param {string} addressData.fullAddress - 完整地址
    * @param {number} [addressData.isDefault=0] - 是否默认 0-否 1-是
    * @returns {Promise}
    */
   addAddress: (addressData) => {
-    return request.post('/address', addressData);
+    return request.post('/address/add', addressData);
   },
 
   /**

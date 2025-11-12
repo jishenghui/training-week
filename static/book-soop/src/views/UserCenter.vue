@@ -103,7 +103,10 @@
         <!-- 地址信息 -->
         <div v-if="activeTab === 'addresses'" class="tab-content">
           <div class="section">
-            <h2>收货地址</h2>
+            <div class="section-header">
+              <h2>收货地址</h2>
+              <button @click="openAddAddressDialog" class="btn-add-address">添加地址</button>
+            </div>
             <div v-if="addresses.length === 0" class="empty-addresses">
               暂无收货地址
             </div>
@@ -115,9 +118,45 @@
                 </div>
                 <div class="address-details">
                   <div class="phone">{{ address.phone }}</div>
-                  <div class="address">{{ address.province }}{{ address.city }}{{ address.region }}{{ address.detailAddress }}</div>
+                  <div class="address">{{ address.fullAddress }}</div>
                 </div>
               </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- 添加地址对话框 -->
+        <div v-if="dialogVisible" class="dialog-overlay" @click="closeDialog">
+          <div class="dialog" @click.stop>
+            <div class="dialog-header">
+              <h3>添加收货地址</h3>
+              <button class="dialog-close" @click="closeDialog">×</button>
+            </div>
+            <div class="dialog-body">
+              <form class="address-form">
+                <div class="form-group">
+                  <label>收货人：</label>
+                  <input type="text" v-model="addressForm.receiver" placeholder="请输入收货人姓名">
+                </div>
+                <div class="form-group">
+                  <label>电话：</label>
+                  <input type="text" v-model="addressForm.phone" placeholder="请输入联系电话">
+                </div>
+                <div class="form-group">
+                  <label>完整地址：</label>
+                  <input type="text" v-model="addressForm.fullAddress" placeholder="请输入完整地址（包括省市区和详细地址）">
+                </div>
+                <div class="form-group checkbox-group">
+                  <label>
+                    <input type="checkbox" v-model="addressForm.isDefault" :true-value="1" :false-value="0">
+                    设为默认地址
+                  </label>
+                </div>
+              </form>
+            </div>
+            <div class="dialog-footer">
+              <button @click="closeDialog" class="btn-cancel">取消</button>
+              <button @click="addAddress" class="btn-confirm">确定</button>
             </div>
           </div>
         </div>
@@ -156,7 +195,8 @@
                   <label>头像：</label>
                   <div class="avatar-upload">
                     <div class="current-avatar">
-                      <img v-if="editForm.avatar" :src="getAvatarPath(editForm.avatar)" :alt="editForm.username" class="avatar-preview">
+                      <img v-if="avatarPreview" :src="avatarPreview" :alt="editForm.username" class="avatar-preview">
+                      <img v-else-if="editForm.avatar" :src="getAvatarPath(editForm.avatar)" :alt="editForm.username" class="avatar-preview">
                       <div v-else class="avatar-placeholder">暂无头像</div>
                     </div>
                     <input type="file" ref="avatarInput" @change="handleAvatarChange" accept="image/*" class="file-input">
@@ -195,6 +235,7 @@
 
 <script>
 import userAPI from '../api/user.js';
+import addressAPI from '../api/address.js';
 import { getAvatarPath, getBookCoverPath } from '../utils/image.js';
 
 export default {
@@ -224,7 +265,16 @@ export default {
         newPassword: '',
         confirmPassword: ''
       },
-      selectedFile: null // 选中的头像文件
+      selectedFile: null, // 选中的头像文件
+      avatarPreview: '', // 头像预览数据
+      // 地址对话框相关数据
+      dialogVisible: false,
+      addressForm: {
+        receiver: '',
+        phone: '',
+        fullAddress: '',
+        isDefault: 0
+      }
     }
   },
   methods: {
@@ -261,7 +311,8 @@ export default {
         // 预览选中的图片
         const reader = new FileReader();
         reader.onload = (e) => {
-          this.editForm.avatar = e.target.result;
+          // 只用于预览，不修改editForm.avatar
+          this.avatarPreview = e.target.result;
         };
         reader.readAsDataURL(file);
       }
@@ -277,14 +328,14 @@ export default {
       try {
         // 创建FormData对象
         const formData = new FormData();
-        formData.append('file', this.selectedFile);  // 修复：参数名应为'file'以匹配后端接口
-        formData.append('userId', this.editForm.userId);
+        formData.append('file', this.selectedFile);
         
         // 调用API上传头像
         const response = await userAPI.uploadAvatar(formData);
         if (response.code === 200) {
           this.$message.success('头像上传成功');
           this.selectedFile = null;
+          this.avatarPreview = ''; // 清除预览
           // 更新用户信息
           await this.loadUserFullInfo();
         } else {
@@ -362,11 +413,11 @@ export default {
     
     async updateProfile() {
       try {
-        // 调用API更新用户信息（只更新昵称和头像）
+        // 调用API更新用户信息（只更新昵称，不更新头像）
         const updateData = {
           userId: this.editForm.userId,
-          nickname: this.editForm.nickname,
-          avatar: this.editForm.avatar
+          nickname: this.editForm.nickname
+          // 注意：不包含avatar字段，避免将base64数据发送到服务器
         };
         
         const response = await userAPI.updateUser(updateData);
@@ -414,6 +465,77 @@ export default {
       } catch (error) {
         console.error('获取用户完整信息失败:', error);
         this.$message.error('获取用户信息失败，请重试');
+      }
+    },
+
+    // 打开添加地址对话框
+    openAddAddressDialog() {
+      // 重置表单数据
+      this.addressForm = {
+        receiver: '',
+        phone: '',
+        province: '',
+        city: '',
+        region: '',
+        detailAddress: '',
+        isDefault: 0
+      };
+      this.dialogVisible = true;
+    },
+
+    // 关闭对话框
+    closeDialog() {
+      this.dialogVisible = false;
+    },
+
+    // 添加地址
+    async addAddress() {
+      // 表单验证
+      if (!this.addressForm.receiver) {
+        this.$message.warning('请输入收货人姓名');
+        return;
+      }
+      
+      if (!this.addressForm.phone) {
+        this.$message.warning('请输入联系电话');
+        return;
+      }
+      
+      // 简单的手机号验证
+      const phoneRegex = /^1[3-9]\d{9}$/;
+      if (!phoneRegex.test(this.addressForm.phone)) {
+        this.$message.warning('请输入正确的手机号码');
+        return;
+      }
+      
+      if (!this.addressForm.fullAddress) {
+        this.$message.warning('请输入完整地址');
+        return;
+      }
+      
+      try {
+        // 构造地址数据（根据Address实体类结构）
+        const addressData = {
+          receiver: this.addressForm.receiver,
+          phone: this.addressForm.phone,
+          fullAddress: this.addressForm.fullAddress,
+          isDefault: this.addressForm.isDefault
+        };
+        
+        // 调用API添加地址
+        const response = await addressAPI.addAddress(addressData);
+        
+        if (response.code === 200) {
+          this.$message.success('地址添加成功');
+          this.closeDialog();
+          // 重新加载用户信息以更新地址列表
+          await this.loadUserFullInfo();
+        } else {
+          this.$message.error(response.message || '地址添加失败');
+        }
+      } catch (error) {
+        console.error('添加地址失败:', error);
+        this.$message.error('地址添加失败，请重试');
       }
     }
   },
@@ -577,6 +699,193 @@ h1 {
   display: flex;
   flex-direction: column;
   gap: 20px;
+}
+
+/* 地址样式 */
+.section-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  margin-bottom: 20px;
+}
+
+.btn-add-address {
+  background-color: #667eea;
+  color: white;
+  border: none;
+  padding: 8px 16px;
+  border-radius: 4px;
+  cursor: pointer;
+  font-size: 14px;
+}
+
+.btn-add-address:hover {
+  background-color: #5a6fd8;
+}
+
+.empty-addresses {
+  text-align: center;
+  color: #666;
+  padding: 40px 0;
+}
+
+.addresses-list {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(300px, 1fr));
+  gap: 20px;
+}
+
+.address-card {
+  border: 1px solid #eee;
+  border-radius: 8px;
+  padding: 15px;
+  background-color: #fafafa;
+}
+
+.address-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  margin-bottom: 10px;
+}
+
+.receiver {
+  font-weight: 500;
+  color: #333;
+}
+
+.default-tag {
+  background-color: #667eea;
+  color: white;
+  padding: 2px 8px;
+  border-radius: 10px;
+  font-size: 12px;
+}
+
+.address-details {
+  color: #666;
+}
+
+.phone {
+  margin-bottom: 5px;
+}
+
+/* 对话框样式 */
+.dialog-overlay {
+  position: fixed;
+  top: 0;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  background-color: rgba(0, 0, 0, 0.5);
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  z-index: 1000;
+}
+
+.dialog {
+  background: white;
+  border-radius: 8px;
+  width: 500px;
+  max-width: 90%;
+  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.15);
+}
+
+.dialog-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  padding: 20px;
+  border-bottom: 1px solid #eee;
+}
+
+.dialog-header h3 {
+  margin: 0;
+  color: #333;
+}
+
+.dialog-close {
+  background: none;
+  border: none;
+  font-size: 24px;
+  cursor: pointer;
+  color: #999;
+}
+
+.dialog-body {
+  padding: 20px;
+}
+
+.address-form .form-group {
+  margin-bottom: 15px;
+}
+
+.address-form label {
+  display: block;
+  margin-bottom: 5px;
+  color: #333;
+  font-weight: 500;
+}
+
+.address-form input[type="text"] {
+  width: 100%;
+  padding: 10px;
+  border: 1px solid #ddd;
+  border-radius: 4px;
+  box-sizing: border-box;
+}
+
+.address-form .checkbox-group {
+  display: flex;
+  align-items: center;
+}
+
+.address-form .checkbox-group label {
+  display: flex;
+  align-items: center;
+  cursor: pointer;
+}
+
+.address-form .checkbox-group input[type="checkbox"] {
+  width: auto;
+  margin-right: 8px;
+}
+
+.dialog-footer {
+  display: flex;
+  justify-content: flex-end;
+  padding: 15px 20px;
+  border-top: 1px solid #eee;
+  gap: 10px;
+}
+
+.btn-cancel,
+.btn-confirm {
+  padding: 8px 16px;
+  border-radius: 4px;
+  cursor: pointer;
+  font-size: 14px;
+}
+
+.btn-cancel {
+  background-color: #f1f1f1;
+  border: 1px solid #ddd;
+  color: #333;
+}
+
+.btn-cancel:hover {
+  background-color: #e1e1e1;
+}
+
+.btn-confirm {
+  background-color: #667eea;
+  border: none;
+  color: white;
+}
+
+.btn-confirm:hover {
+  background-color: #5a6fd8;
 }
 
 .order-card {
